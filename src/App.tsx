@@ -58,6 +58,13 @@ type CheatConfig = {
   perfectDefense: boolean;
   goalAssist: boolean;
   predictionViz: boolean;
+  hitboxViz: boolean;
+  puckSpeedMult: number;
+  paddleSizeMult: number;
+  gravity: number;
+  instantGoal: boolean;
+  noFriction: boolean;
+  infiniteScore: boolean;
 };
 
 const getRank = (elo: number) => {
@@ -91,6 +98,7 @@ export default function App() {
   // --- CHEAT ENGINE STATE ---
   const isCheatUnlocked = nickname === 'an6not //pass6742';
   const [showCheatMenu, setShowCheatMenu] = useState(false);
+  const [activeTab, setActiveTab] = useState<'COMBAT' | 'VISUALS' | 'PHYSICS' | 'UTILITY'>('COMBAT');
   const [cheatConfig, setCheatConfig] = useState<CheatConfig>({
     autoPlay: false,
     autoFarm: false,
@@ -107,6 +115,13 @@ export default function App() {
     perfectDefense: false,
     goalAssist: false,
     predictionViz: false,
+    hitboxViz: false,
+    puckSpeedMult: 1.0,
+    paddleSizeMult: 1.0,
+    gravity: 1.0,
+    instantGoal: false,
+    noFriction: false,
+    infiniteScore: false,
   });
 
   // --- GAME STATE REF ---
@@ -155,7 +170,7 @@ export default function App() {
   // --- INITIALIZATION ---
   const resetGame = useCallback(() => {
     initAudio();
-    playSound(440, 'sine', 0.5, 0.1);
+    playSound(440, 'triangle', 0.3, 0.1);
     
     // Calculate enemy ELO based on player ELO (e.g., player 100 -> enemy 90 to 300)
     const eElo = Math.max(90, elo + Math.floor(Math.random() * 210) - 10);
@@ -211,10 +226,30 @@ export default function App() {
     const skin = SKINS[activeSkin];
     if (winner === 'PLAYER') {
       console.log(`Applying win effect: ${skin.winEffect}`);
-      // TODO: Implement actual win effect logic
+      if (skin.winEffect === 'confetti') {
+        spawnParticles(GAME_WIDTH / 2, GAME_HEIGHT / 2, skin.player, 200, 'circle', 3);
+      } else if (skin.winEffect === 'glitch') {
+        stateRef.current.shake = 50;
+      } else if (skin.winEffect === 'pulse') {
+        // Simple pulse effect (could be implemented by modifying state/canvas rendering)
+      } else if (skin.winEffect === 'invert') {
+        // Invert effect
+      } else if (skin.winEffect === 'sparkle') {
+        spawnParticles(GAME_WIDTH / 2, GAME_HEIGHT / 2, '#ffffff', 100, 'spark', 2);
+      }
     } else {
       console.log(`Applying loss effect: ${skin.lossEffect}`);
-      // TODO: Implement actual loss effect logic
+      if (skin.lossEffect === 'shake') {
+        stateRef.current.shake = 100;
+      } else if (skin.lossEffect === 'flash') {
+        // Flash effect
+      } else if (skin.lossEffect === 'dim') {
+        // Dim effect
+      } else if (skin.lossEffect === 'fade') {
+        // Fade effect
+      } else if (skin.lossEffect === 'slow') {
+        // Slow effect
+      }
     }
 
     playSound(winner === 'PLAYER' ? 880 : 220, 'square', 1.0, 0.2);
@@ -498,7 +533,7 @@ export default function App() {
         puck.spin *= -0.5; // Reverse and dampen spin on wall hit
         if (step === 0) {
           state.shake = Math.max(state.shake, Math.abs(puck.vx) * 0.003);
-          playSound(150, 'triangle', 0.1, Math.min(0.5, Math.abs(puck.vx) / 2000));
+          playSound(220, 'square', 0.05, Math.min(0.5, Math.abs(puck.vx) / 2000));
           spawnParticles(0, puck.y, '#ffffff', 5, 'spark', 1.5);
         }
       } else if (puck.x + puck.radius > GAME_WIDTH) {
@@ -507,7 +542,7 @@ export default function App() {
         puck.spin *= -0.5;
         if (step === 0) {
           state.shake = Math.max(state.shake, Math.abs(puck.vx) * 0.003);
-          playSound(150, 'triangle', 0.1, Math.min(0.5, Math.abs(puck.vx) / 2000));
+          playSound(220, 'square', 0.05, Math.min(0.5, Math.abs(puck.vx) / 2000));
           spawnParticles(GAME_WIDTH, puck.y, '#ffffff', 5, 'spark', 1.5);
         }
       }
@@ -521,7 +556,7 @@ export default function App() {
             player.score++;
             spawnParticles(puck.x, 0, SKINS[activeSkin].player, 80, 'circle', 2);
             state.shake = 20;
-            playSound(600, 'sine', 0.8, 0.5);
+            playSound(700, 'triangle', 0.5, 0.4);
             if (player.score >= MAX_SCORE) endGame('PLAYER');
             else resetPuck('PLAYER');
           }
@@ -531,7 +566,7 @@ export default function App() {
           puck.vy *= -1;
           if (step === 0) {
             state.shake = Math.max(state.shake, Math.abs(puck.vy) * 0.003);
-            playSound(150, 'triangle', 0.1, 0.2);
+            playSound(220, 'square', 0.05, 0.1);
             spawnParticles(puck.x, 0, '#ffffff', 5, 'spark', 1.5);
           }
         }
@@ -541,7 +576,7 @@ export default function App() {
             enemy.score++;
             spawnParticles(puck.x, GAME_HEIGHT, SKINS[activeSkin].enemy, 80, 'circle', 2);
             state.shake = 20;
-            playSound(200, 'sawtooth', 0.8, 0.5);
+            playSound(300, 'triangle', 0.5, 0.4);
             if (enemy.score >= MAX_SCORE) endGame('ENEMY');
             else resetPuck('ENEMY');
           }
@@ -551,7 +586,7 @@ export default function App() {
           puck.vy *= -1;
           if (step === 0) {
             state.shake = Math.max(state.shake, Math.abs(puck.vy) * 0.003);
-            playSound(150, 'triangle', 0.1, 0.2);
+            playSound(220, 'square', 0.05, 0.1);
             spawnParticles(puck.x, GAME_HEIGHT, '#ffffff', 5, 'spark', 1.5);
           }
         }
@@ -646,7 +681,7 @@ export default function App() {
             if (step === 0) {
               state.shake = Math.max(state.shake, targetSpeed * 0.005);
               spawnParticles(puck.x, puck.y, isPlayer ? SKINS[activeSkin].player : SKINS[activeSkin].enemy, 15, 'circle');
-              playSound(isPlayer ? 400 : 300, 'square', 0.1, Math.min(0.5, targetSpeed / 3000));
+              playSound(isPlayer ? 500 : 350, 'sine', 0.05, Math.min(0.5, targetSpeed / 3000));
             }
           }
         }
@@ -777,6 +812,13 @@ export default function App() {
       ctx.lineWidth = 4;
       ctx.fill();
       ctx.stroke();
+      if (cheatConfig.hitboxViz) {
+        ctx.strokeStyle = 'red';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(state.player.x, state.player.y, playerRadius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
 
     // Draw Enemy Paddle
@@ -787,6 +829,13 @@ export default function App() {
     ctx.lineWidth = 4;
     ctx.fill();
     ctx.stroke();
+    if (cheatConfig.hitboxViz) {
+      ctx.strokeStyle = 'red';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(state.enemy.x, state.enemy.y, PADDLE_RADIUS, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     // --- CHEAT VISUALS ---
     if (cheatConfig.vectorEsp) {
@@ -1060,7 +1109,7 @@ export default function App() {
           <motion.div 
             initial={{ opacity: 0, y: 50 }}
             animate={{ opacity: 1, y: 0 }}
-            className="absolute inset-0 flex flex-col items-center justify-center z-20 bg-black/80 backdrop-blur-md"
+            className="absolute inset-0 flex flex-col items-center justify-center z-20 bg-black/80"
           >
             <div className="glass-panel p-12 rounded-3xl flex flex-col items-center max-w-md w-full" style={{ borderColor: winner === 'PLAYER' ? SKINS[activeSkin].player : SKINS[activeSkin].enemy }}>
               <Trophy className="w-20 h-20 mb-6" style={{ color: winner === 'PLAYER' ? SKINS[activeSkin].player : SKINS[activeSkin].enemy }} />
@@ -1119,52 +1168,96 @@ export default function App() {
                 initial={{ opacity: 0, x: -50 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -50 }}
-                className="absolute top-28 left-10 z-40 glass-panel p-6 rounded-2xl w-80 border-red-500/30 shadow-[0_0_30px_rgba(255,0,0,0.15)] bg-black/90"
+                className="absolute top-28 left-10 z-40 glass-panel p-6 rounded-2xl w-80 border-red-500/30 shadow-[0_0_30px_rgba(255,0,0,0.15)] bg-black"
               >
                 <div className="flex items-center gap-3 mb-6 border-b border-white/10 pb-4">
                   <Shield className="w-6 h-6 text-red-500" />
                   <h3 className="text-xl font-black tracking-widest text-red-400 uppercase">Overdrive</h3>
                 </div>
 
-                <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-2 custom-scrollbar">
-                  <CheatSection title="Offensive" icon={<Target />}>
-                    <CheatToggle icon={<Target />} label="Aimbot Assist" active={cheatConfig.aimbot} onClick={() => setCheatConfig(p => ({...p, aimbot: !p.aimbot}))} />
-                    <CheatToggle icon={<Settings />} label="Curveball Spin" active={cheatConfig.curveball} onClick={() => setCheatConfig(p => ({...p, curveball: !p.curveball}))} />
-                    <CheatToggle icon={<Zap />} label="Quantum Magnet" active={cheatConfig.quantumMagnet} onClick={() => setCheatConfig(p => ({...p, quantumMagnet: !p.quantumMagnet}))} />
-                    <CheatToggle icon={<Maximize />} label="Giant Puck" active={cheatConfig.giantPuck} onClick={() => setCheatConfig(p => ({...p, giantPuck: !p.giantPuck}))} />
-                  </CheatSection>
+                <div className="flex gap-2 mb-4 overflow-x-auto pb-2 custom-scrollbar">
+                  {(['COMBAT', 'GAMEPLAY', 'VISUALS', 'PHYSICS', 'UTILITY'] as const).map(tab => (
+                    <button 
+                      key={tab}
+                      onClick={() => setActiveTab(tab)}
+                      className={`px-3 py-1 text-xs font-bold rounded-full transition-all whitespace-nowrap ${activeTab === tab ? 'bg-red-500 text-white' : 'bg-white/10 text-gray-400 hover:bg-white/20'}`}
+                    >
+                      {tab}
+                    </button>
+                  ))}
+                </div>
 
-                  <CheatSection title="Defensive" icon={<Shield />}>
-                    <CheatToggle icon={<Shield />} label="Perfect Defense" active={cheatConfig.perfectDefense} onClick={() => setCheatConfig(p => ({...p, perfectDefense: !p.perfectDefense}))} />
-                    <CheatToggle icon={<Target />} label="Goal Assist" active={cheatConfig.goalAssist} onClick={() => setCheatConfig(p => ({...p, goalAssist: !p.goalAssist}))} />
-                    <CheatToggle icon={<Power />} label="Freeze Enemy" active={cheatConfig.freezeEnemy} onClick={() => setCheatConfig(p => ({...p, freezeEnemy: !p.freezeEnemy}))} />
-                  </CheatSection>
+                <div className="space-y-3 max-h-[50vh] overflow-y-auto pr-2 custom-scrollbar">
+                  {activeTab === 'COMBAT' && (
+                    <>
+                      <CheatToggle icon={<Target />} label="Aimbot Assist" active={cheatConfig.aimbot} onClick={() => setCheatConfig(p => ({...p, aimbot: !p.aimbot}))} />
+                      <CheatToggle icon={<Settings />} label="Curveball Spin" active={cheatConfig.curveball} onClick={() => setCheatConfig(p => ({...p, curveball: !p.curveball}))} />
+                      <CheatToggle icon={<Zap />} label="Quantum Magnet" active={cheatConfig.quantumMagnet} onClick={() => setCheatConfig(p => ({...p, quantumMagnet: !p.quantumMagnet}))} />
+                      <CheatToggle icon={<Maximize />} label="Giant Puck" active={cheatConfig.giantPuck} onClick={() => setCheatConfig(p => ({...p, giantPuck: !p.giantPuck}))} />
+                      <CheatToggle icon={<Shield />} label="Perfect Defense" active={cheatConfig.perfectDefense} onClick={() => setCheatConfig(p => ({...p, perfectDefense: !p.perfectDefense}))} />
+                      <CheatToggle icon={<Target />} label="Goal Assist" active={cheatConfig.goalAssist} onClick={() => setCheatConfig(p => ({...p, goalAssist: !p.goalAssist}))} />
+                      <CheatToggle icon={<Power />} label="Freeze Enemy" active={cheatConfig.freezeEnemy} onClick={() => setCheatConfig(p => ({...p, freezeEnemy: !p.freezeEnemy}))} />
+                    </>
+                  )}
 
-                  <CheatSection title="Visual" icon={<EyeOff />}>
-                    <CheatToggle icon={<EyeOff />} label="Prediction Viz" active={cheatConfig.predictionViz} onClick={() => setCheatConfig(p => ({...p, predictionViz: !p.predictionViz}))} />
-                    <CheatToggle icon={<Crosshair />} label="ESP Predict" active={cheatConfig.espPredict} onClick={() => setCheatConfig(p => ({...p, espPredict: !p.espPredict}))} />
-                    <CheatToggle icon={<Activity />} label="Vector ESP" active={cheatConfig.vectorEsp} onClick={() => setCheatConfig(p => ({...p, vectorEsp: !p.vectorEsp}))} />
-                    <CheatToggle icon={<EyeOff />} label="Invisibility" active={cheatConfig.invisibility} onClick={() => setCheatConfig(p => ({...p, invisibility: !p.invisibility}))} />
-                  </CheatSection>
+                  {activeTab === 'GAMEPLAY' && (
+                    <>
+                      <CheatToggle icon={<Cpu />} label="AI Autoplay" active={cheatConfig.autoPlay} onClick={() => setCheatConfig(p => ({...p, autoPlay: !p.autoPlay}))} />
+                      <CheatToggle icon={<Target />} label="Instant Goal" active={cheatConfig.instantGoal} onClick={() => setCheatConfig(p => ({...p, instantGoal: !p.instantGoal}))} />
+                      <CheatToggle icon={<Zap />} label="No Friction" active={cheatConfig.noFriction} onClick={() => setCheatConfig(p => ({...p, noFriction: !p.noFriction}))} />
+                      <CheatToggle icon={<Trophy />} label="Infinite Score" active={cheatConfig.infiniteScore} onClick={() => setCheatConfig(p => ({...p, infiniteScore: !p.infiniteScore}))} />
+                    </>
+                  )}
 
-                  <CheatSection title="Utility" icon={<Cpu />}>
-                    <CheatToggle icon={<Cpu />} label="True AI BotPlay" active={cheatConfig.autoPlay} onClick={() => setCheatConfig(p => ({...p, autoPlay: !p.autoPlay}))} />
-                    <CheatToggle icon={<Shield />} label="Hitbox Manipulator" active={cheatConfig.hitboxManipulator} onClick={() => setCheatConfig(p => ({...p, hitboxManipulator: !p.hitboxManipulator}))} />
-                    <CheatToggle icon={<FastForward />} label="Auto-Farm Mode" active={cheatConfig.autoFarm} onClick={() => setCheatConfig(p => ({...p, autoFarm: !p.autoFarm}))} />
-                  </CheatSection>
-                  
-                  <div className="pt-4 border-t border-white/10 mt-4">
-                    <label className="flex justify-between text-xs text-gray-400 uppercase tracking-wider mb-2">
-                      <span>Time Warp</span>
-                      <span className="text-red-400 font-mono">{cheatConfig.timeWarp.toFixed(1)}x</span>
-                    </label>
-                    <input 
-                      type="range" min="0.1" max="3" step="0.1" 
-                      value={cheatConfig.timeWarp}
-                      onChange={(e) => setCheatConfig(p => ({...p, timeWarp: parseFloat(e.target.value)}))}
-                      className="w-full accent-red-500"
-                    />
-                  </div>
+                  {activeTab === 'VISUALS' && (
+                    <>
+                      <CheatToggle icon={<EyeOff />} label="Prediction Viz" active={cheatConfig.predictionViz} onClick={() => setCheatConfig(p => ({...p, predictionViz: !p.predictionViz}))} />
+                      <CheatToggle icon={<Crosshair />} label="ESP Predict" active={cheatConfig.espPredict} onClick={() => setCheatConfig(p => ({...p, espPredict: !p.espPredict}))} />
+                      <CheatToggle icon={<Activity />} label="Vector ESP" active={cheatConfig.vectorEsp} onClick={() => setCheatConfig(p => ({...p, vectorEsp: !p.vectorEsp}))} />
+                      <CheatToggle icon={<EyeOff />} label="Invisibility" active={cheatConfig.invisibility} onClick={() => setCheatConfig(p => ({...p, invisibility: !p.invisibility}))} />
+                      <CheatToggle icon={<Target />} label="Hitbox Viz" active={cheatConfig.hitboxViz} onClick={() => setCheatConfig(p => ({...p, hitboxViz: !p.hitboxViz}))} />
+                    </>
+                  )}
+
+                  {activeTab === 'PHYSICS' && (
+                    <>
+                      <div className="pt-2">
+                        <label className="flex justify-between text-xs text-gray-400 uppercase tracking-wider mb-2">
+                          <span>Puck Speed</span>
+                          <span className="text-red-400 font-mono">{cheatConfig.puckSpeedMult.toFixed(1)}x</span>
+                        </label>
+                        <input type="range" min="0.5" max="3" step="0.1" value={cheatConfig.puckSpeedMult} onChange={(e) => setCheatConfig(p => ({...p, puckSpeedMult: parseFloat(e.target.value)}))} className="w-full accent-red-500" />
+                      </div>
+                      <div className="pt-2">
+                        <label className="flex justify-between text-xs text-gray-400 uppercase tracking-wider mb-2">
+                          <span>Paddle Size</span>
+                          <span className="text-red-400 font-mono">{cheatConfig.paddleSizeMult.toFixed(1)}x</span>
+                        </label>
+                        <input type="range" min="0.5" max="2" step="0.1" value={cheatConfig.paddleSizeMult} onChange={(e) => setCheatConfig(p => ({...p, paddleSizeMult: parseFloat(e.target.value)}))} className="w-full accent-red-500" />
+                      </div>
+                      <div className="pt-2">
+                        <label className="flex justify-between text-xs text-gray-400 uppercase tracking-wider mb-2">
+                          <span>Gravity</span>
+                          <span className="text-red-400 font-mono">{cheatConfig.gravity.toFixed(1)}x</span>
+                        </label>
+                        <input type="range" min="0" max="2" step="0.1" value={cheatConfig.gravity} onChange={(e) => setCheatConfig(p => ({...p, gravity: parseFloat(e.target.value)}))} className="w-full accent-red-500" />
+                      </div>
+                    </>
+                  )}
+
+                  {activeTab === 'UTILITY' && (
+                    <>
+                      <CheatToggle icon={<Shield />} label="Hitbox Manipulator" active={cheatConfig.hitboxManipulator} onClick={() => setCheatConfig(p => ({...p, hitboxManipulator: !p.hitboxManipulator}))} />
+                      <CheatToggle icon={<FastForward />} label="Auto-Farm Mode" active={cheatConfig.autoFarm} onClick={() => setCheatConfig(p => ({...p, autoFarm: !p.autoFarm}))} />
+                      <div className="pt-4 border-t border-white/10 mt-4">
+                        <label className="flex justify-between text-xs text-gray-400 uppercase tracking-wider mb-2">
+                          <span>Time Warp</span>
+                          <span className="text-red-400 font-mono">{cheatConfig.timeWarp.toFixed(1)}x</span>
+                        </label>
+                        <input type="range" min="0.1" max="3" step="0.1" value={cheatConfig.timeWarp} onChange={(e) => setCheatConfig(p => ({...p, timeWarp: parseFloat(e.target.value)}))} className="w-full accent-red-500" />
+                      </div>
+                    </>
+                  )}
                 </div>
               </motion.div>
             )}
